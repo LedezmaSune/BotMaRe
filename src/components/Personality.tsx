@@ -12,7 +12,12 @@ interface PersonalityProps {
 }
 
 export function Personality({ initialSettings, onUpdate }: PersonalityProps) {
-    const [settings, setSettings] = useState(initialSettings);
+    const [settings, setSettings] = useState<UserSettings>({
+        ...initialSettings,
+        bot_name: initialSettings?.bot_name || '',
+        system_prompt: initialSettings?.system_prompt || '',
+        possible_responses: initialSettings?.possible_responses || '',
+    });
     const [loading, setLoading] = useState(false);
     const [learningStatus, setLearningStatus] = useState<'idle' | 'loading'>('idle');
     const [feedback, setFeedback] = useState<{message: string, type: 'success' | 'error' | 'info'} | null>(null);

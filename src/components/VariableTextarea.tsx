@@ -39,6 +39,7 @@ interface Props {
 }
 
 export function VariableTextarea({ value, onChange, placeholder, required, className, rows = 3 }: Props) {
+    const safeValue = value ?? '';
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [filter, setFilter] = useState('');
     const [cursorIndex, setCursorIndex] = useState(-1);
@@ -89,9 +90,9 @@ export function VariableTextarea({ value, onChange, placeholder, required, class
 
     const insertVariable = (tag: string) => {
         if (cursorIndex !== -1) {
-            const before = value.substring(0, cursorIndex);
-            const afterCaret = textareaRef.current?.selectionStart || value.length;
-            const after = value.substring(afterCaret);
+            const before = safeValue.substring(0, cursorIndex);
+            const afterCaret = textareaRef.current?.selectionStart || safeValue.length;
+            const after = safeValue.substring(afterCaret);
             
             const newValue = before + tag + after;
             onChange(newValue);
@@ -119,9 +120,9 @@ export function VariableTextarea({ value, onChange, placeholder, required, class
         if (!textareaRef.current) return;
         const start = textareaRef.current.selectionStart;
         const end = textareaRef.current.selectionEnd;
-        const before = value.substring(0, start);
-        const selected = value.substring(start, end);
-        const after = value.substring(end);
+        const before = safeValue.substring(0, start);
+        const selected = safeValue.substring(start, end);
+        const after = safeValue.substring(end);
         
         const newValue = before + prefix + selected + suffix + after;
         onChange(newValue);
@@ -172,7 +173,7 @@ export function VariableTextarea({ value, onChange, placeholder, required, class
             </div>
             <textarea
                 ref={textareaRef}
-                value={value}
+                value={safeValue}
                 onChange={handleChange}
                 onClick={handleSelection}
                 onKeyUp={handleSelection}
