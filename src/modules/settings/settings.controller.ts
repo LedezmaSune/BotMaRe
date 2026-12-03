@@ -118,6 +118,11 @@ export class SettingsController {
         }
 
         await updateSettings(cleanToUpdate);
+
+        // 3. Sincronización opcional con memoria (process.env) y archivo .env físico en disco
+        if (body._syncEnv === true && Object.keys(cleanToUpdate).length > 0) {
+            this.syncToLocalEnv(cleanToUpdate);
+        }
         
         // Sincronizar el nombre del bot con el perfil de WhatsApp si está conectado
         if (cleanToUpdate.bot_name && this.waClient) {
@@ -330,5 +335,51 @@ export class SettingsController {
 
         res.json({ success: true, provider, message: `Proveedor cambiado a '${provider}' exitosamente.` });
     });
+
+    /**
+     * Sincroniza variables de entorno editadas desde el panel con process.env
+     * y con el archivo .env físico (si existe), preservando comentarios y formato.
+     */
+    private syncToLocalEnv(updates: Record<string, any>): void {
+        const envUpdates: Record<string, string> = {};
+
+        for (const [key, rawVal] of Object.entries(updates)) {
+            if (!/^[A-Z][A-Z0-9_]*$/.test(key) || rawVal === undefined || rawVal === null) {
+                continue;
+            }
+            const cleanVal = String(rawVal).replace(/[\r\n]+/g, ' ').trim();
+            process.env[key] = cleanVal;
+            envUpdates[key] = cleanVal;
+        }
+
+        const keys = Object.keys(envUpdates);
+        if (keys.length === 0) return;
+
+        const envPath = path.resolve(process.cwd(), '.env');
+        if (!fs.existsSync(envPath)) return;
+
+        try {
+            const rawContent = fs.readFileSync(envPath, 'utf8');
+            const eol = rawContent.includes('\r\n') ? '\r\n' : '\n';
+            const lines = rawContent.split(/\r?\n/);
+
+            for (const key of keys) {
+                const val = envUpdates[key];
+                const formattedVal = /[\s#"']/.test(val) ? JSON.stringify(val) : val;
+                const lineRegex = new RegExp(`^\\s*${key}\\s*=`);
+                const existingIdx = lines.findIndex((l) => lineRegex.test(l));
+
+                if (existingIdx !== -1) {
+                    lines[existingIdx] = `${key}=${formattedVal}`;
+                } else {
+                    lines.push(`${key}=${formattedVal}`);
+                }
+            }
+
+            fs.writeFileSync(envPath, lines.join(eol), 'utf8');
+        } catch (err: any) {
+            console.error('[SettingsController] Error sincronizando cambios en .env:', err?.message || err);
+        }
+    }
 }
 
