@@ -9,8 +9,8 @@ WORKDIR /app
 RUN apk add --no-cache python3 make g++
 RUN npm install -g pnpm@12
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN pnpm install --frozen-lockfile --network-concurrency=16
 
 COPY . .
 
@@ -27,8 +27,8 @@ WORKDIR /app
 RUN apk add --no-cache python3 make g++
 RUN npm install -g pnpm@12
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --prod --frozen-lockfile
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN pnpm install --prod --frozen-lockfile --network-concurrency=16
 
 # ═══════════════════════════════════════════════════════════════════
 #  STAGE 3: Imagen Final Segura y No Privilegiada (Runner)
