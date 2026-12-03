@@ -4,8 +4,8 @@ npm-debug.log
 out
 dist
 data/*
-!data/plugins/
 auth_info_baileys/
+scratch/
 .env
 .git
 .gitignore
