@@ -6,6 +6,7 @@ export function createSettingsRouter(controller: SettingsController) {
     
     router.get('/', controller.getSettings);
     router.get('/test-llm', controller.testLLM);
+    router.get('/webhook-key', controller.getWebhookKey);
     router.post('/', controller.updateSettings);
     router.delete('/clean-uploads', controller.cleanUploads);
     

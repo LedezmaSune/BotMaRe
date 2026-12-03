@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Save, Upload, Key, Cpu, Shield, Globe, Terminal, Info, Brain, Download, RefreshCw, ExternalLink, FileCode2, Eye, EyeOff, CheckCircle2, FolderKey } from 'lucide-react';
+import { Save, Upload, Key, Cpu, Shield, Globe, Terminal, Info, Brain, Download, RefreshCw, ExternalLink, FileCode2, Eye, EyeOff, CheckCircle2, FolderKey, Copy, Check } from 'lucide-react';
 
 interface SettingsProps {
     settings: any;
@@ -77,6 +77,9 @@ export const Settings: React.FC<SettingsProps> = ({ settings, networkStatus, onU
     const [isApplyingEnvText, setIsApplyingEnvText] = useState(false);
     const [envTextFeedback, setEnvTextFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
     const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
+    const [webhookApiKey, setWebhookApiKey] = useState('');
+    const [showWebhookKey, setShowWebhookKey] = useState(false);
+    const [copiedWebhookKey, setCopiedWebhookKey] = useState(false);
 
     const fetchSecretsStatus = async () => {
         try {
@@ -90,8 +93,23 @@ export const Settings: React.FC<SettingsProps> = ({ settings, networkStatus, onU
         }
     };
 
+    const fetchWebhookKey = async () => {
+        try {
+            const res = await fetch('/api/settings/webhook-key');
+            if (res.ok) {
+                const data = await res.json();
+                if (data?.success && typeof data.webhookApiKey === 'string') {
+                    setWebhookApiKey(data.webhookApiKey);
+                }
+            }
+        } catch (e) {
+            console.error('Error cargando WEBHOOK_API_KEY:', e);
+        }
+    };
+
     useEffect(() => {
         fetchSecretsStatus();
+        fetchWebhookKey();
     }, []);
 
     const handleMigrate = async () => {
@@ -884,7 +902,7 @@ DASHBOARD_PASS=admin123
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div className="bg-black/20 border border-app-border rounded-2xl p-6">
                         <div className="flex items-center gap-2 mb-2">
                             <div className={`w-2 h-2 rounded-full ${networkStatus?.cloudflareUrl ? 'bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.5)]' : 'bg-red-500'}`}></div>
@@ -928,6 +946,55 @@ DASHBOARD_PASS=admin123
                             </div>
                         ) : (
                             <p className="text-app-text-muted text-sm mt-2">Inactivo. Instala e inicia la app de Tailscale.</p>
+                        )}
+                    </div>
+
+                    <div className="bg-black/20 border border-app-border rounded-2xl p-6">
+                        <div className="flex items-center gap-2 mb-2">
+                            <div className={`w-2 h-2 rounded-full ${webhookApiKey ? 'bg-orange-400 shadow-[0_0_10px_rgba(251,146,60,0.5)]' : 'bg-red-500'}`}></div>
+                            <h3 className="font-bold text-white">Webhook API Key (<code className="text-orange-300 text-xs">x-api-key</code>)</h3>
+                        </div>
+                        {webhookApiKey ? (
+                            <div className="flex items-center gap-2 bg-black/40 p-3 rounded-xl border border-app-border/50">
+                                <code className="text-orange-300 text-xs font-mono flex-1 truncate">
+                                    {showWebhookKey ? webhookApiKey : `••••••••••••${webhookApiKey.slice(-4)}`}
+                                </code>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowWebhookKey(!showWebhookKey)}
+                                    title={showWebhookKey ? 'Ocultar' : 'Mostrar'}
+                                    className="text-app-text-muted hover:text-white p-1.5 bg-white/5 rounded-lg shrink-0"
+                                >
+                                    {showWebhookKey ? <EyeOff size={13} /> : <Eye size={13} />}
+                                </button>
+                                <button 
+                                    type="button"
+                                    onClick={async () => {
+                                        try {
+                                            if (navigator.clipboard?.writeText) {
+                                                await navigator.clipboard.writeText(webhookApiKey);
+                                            } else {
+                                                const ta = document.createElement('textarea');
+                                                ta.value = webhookApiKey;
+                                                ta.style.position = 'fixed';
+                                                ta.style.opacity = '0';
+                                                document.body.appendChild(ta);
+                                                ta.select();
+                                                document.execCommand('copy');
+                                                document.body.removeChild(ta);
+                                            }
+                                            setCopiedWebhookKey(true);
+                                            setTimeout(() => setCopiedWebhookKey(false), 2000);
+                                        } catch {}
+                                    }}
+                                    className="flex items-center gap-1 text-orange-200 hover:text-white px-2.5 py-1 bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 rounded-lg text-xs font-bold shrink-0 transition-all"
+                                >
+                                    {copiedWebhookKey ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+                                    <span>{copiedWebhookKey ? '¡Copiada!' : 'Copiar Key'}</span>
+                                </button>
+                            </div>
+                        ) : (
+                            <p className="text-app-text-muted text-sm mt-2">No configurada en <code className="text-cyan-300">.env</code>.</p>
                         )}
                     </div>
                 </div>

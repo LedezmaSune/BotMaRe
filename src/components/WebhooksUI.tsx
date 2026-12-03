@@ -7,25 +7,53 @@ export default function WebhooksUI({ apiKey }: { apiKey: string }) {
     const [activeTab, setActiveTab] = useState<'gas' | 'go' | 'node' | 'curl'>('gas');
     const [host, setHost] = useState('');
     const [showKey, setShowKey] = useState(false);
+    const [resolvedKey, setResolvedKey] = useState<string>(apiKey);
+    const [loadingKey, setLoadingKey] = useState(true);
     
     // Configuración base
-    const API_KEY = apiKey;
+    const API_KEY = resolvedKey || apiKey || 'LLAVE_NO_CONFIGURADA';
+    const hasConfiguredKey = API_KEY !== 'LLAVE_NO_CONFIGURADA' && API_KEY.trim() !== '';
     const endpointUrl = `${host}/api/webhooks/incoming`;
 
     useEffect(() => {
         setHost(window.location.origin);
+
+        fetch('/api/settings/webhook-key')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (data?.success && data.webhookApiKey) {
+                    setResolvedKey(data.webhookApiKey);
+                }
+            })
+            .catch((err) => console.error('Error cargando WEBHOOK_API_KEY:', err))
+            .finally(() => setLoadingKey(false));
     }, []);
 
-    const handleCopy = (text: string, id: string) => {
-        navigator.clipboard.writeText(text);
-        setCopied(id);
-        setTimeout(() => setCopied(null), 2000);
+    const handleCopy = async (text: string, id: string) => {
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+            } else {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+            }
+            setCopied(id);
+            setTimeout(() => setCopied(null), 2000);
+        } catch (err) {
+            console.error('Error copiando al portapapeles:', err);
+        }
     };
 
     const snippets = {
         gas: `// Google Apps Script (GAS) - Google Sheets/Forms
 function enviarWhatsApp() {
-  var url = "${endpointUrl}?apikey=${API_KEY}";
+  var url = "${endpointUrl}";
   
   var payload = {
     "phone": "5215555555555",
@@ -35,6 +63,9 @@ function enviarWhatsApp() {
   var options = {
     "method": "post",
     "contentType": "application/json",
+    "headers": {
+      "x-api-key": "${API_KEY}"
+    },
     "payload": JSON.stringify(payload)
   };
   
@@ -123,45 +154,65 @@ curl -X POST "${endpointUrl}" \\
                         <code className="text-sm text-blue-300 flex-1 truncate">{endpointUrl}</code>
                         <button 
                             onClick={() => handleCopy(endpointUrl, 'url')}
-                            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 hover:bg-white/10 rounded-lg transition-colors text-xs font-bold text-slate-200 shrink-0"
+                            title="Copiar Endpoint"
                         >
-                            {copied === 'url' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-slate-400" />}
+                            {copied === 'url' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
+                            <span>{copied === 'url' ? '¡Copiada!' : 'Copiar URL'}</span>
                         </button>
                     </div>
                 </div>
 
                 <div className="premium-glass p-6 rounded-2xl border border-app-border/30">
-                    <div className="flex items-center gap-2 mb-4">
-                        <Shield className="w-5 h-5 text-orange-400" />
-                        <h2 className="text-lg font-bold text-white">API Key de Seguridad</h2>
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                        <div className="flex items-center gap-2">
+                            <Shield className="w-5 h-5 text-orange-400" />
+                            <h2 className="text-lg font-bold text-white">API Key de Seguridad</h2>
+                        </div>
+                        {!loadingKey && (
+                            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                                hasConfiguredKey
+                                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                                    : 'bg-red-500/10 text-red-400 border-red-500/30'
+                            }`}>
+                                {hasConfiguredKey ? '✔ Lista para copiar' : '⚠ No configurada en .env'}
+                            </span>
+                        )}
                     </div>
-                    <div className="flex items-center gap-3 bg-black/40 p-3 rounded-xl border border-white/5">
-                        <code className="text-sm text-orange-300 flex-1 font-mono">
-                            {showKey ? API_KEY : `••••••••••••••••••••${API_KEY.slice(-4)}`}
+                    <div className="flex items-center gap-2 bg-black/40 p-3 rounded-xl border border-white/5">
+                        <code className="text-sm text-orange-300 flex-1 font-mono truncate">
+                            {loadingKey
+                                ? 'Cargando llave...'
+                                : showKey
+                                    ? API_KEY
+                                    : hasConfiguredKey
+                                        ? `••••••••••••••••••••${API_KEY.slice(-4)}`
+                                        : API_KEY}
                         </code>
                         <button 
                             onClick={() => setShowKey(!showKey)}
-                            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+                            className="p-2 hover:bg-white/10 rounded-lg transition-colors shrink-0"
                             title={showKey ? "Ocultar" : "Mostrar"}
                         >
                             {showKey ? <EyeOff className="w-4 h-4 text-slate-400" /> : <Eye className="w-4 h-4 text-slate-400" />}
                         </button>
                         <button 
                             onClick={() => handleCopy(API_KEY, 'key')}
-                            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-                            title="Copiar"
+                            disabled={!hasConfiguredKey}
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 rounded-lg transition-colors text-xs font-bold text-orange-200 disabled:opacity-40 shrink-0"
+                            title="Copiar Key"
                         >
-                            {copied === 'key' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-slate-400" />}
+                            {copied === 'key' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-orange-300" />}
+                            <span>{copied === 'key' ? '¡Copiada!' : 'Copiar Key'}</span>
                         </button>
                     </div>
                     <div className="text-xs text-slate-500 mt-3 space-y-1 bg-black/20 p-3 rounded-lg border border-white/5">
                         <strong className="text-emerald-400 mb-1 block">💡 Instrucciones de Uso:</strong>
-                        <p>Tu llave maestra se encuentra en tu archivo <code className="text-slate-300 bg-white/10 px-1 rounded">.env</code> como <code className="text-slate-300 bg-white/10 px-1 rounded">WEBHOOK_API_KEY</code>.</p>
-                        <p>Puedes enviarla en las peticiones de 3 formas distintas:</p>
+                        <p>Esta llave coincide con <code className="text-slate-300 bg-white/10 px-1 rounded">WEBHOOK_API_KEY</code> en tu archivo <code className="text-slate-300 bg-white/10 px-1 rounded">.env</code>. Los ejemplos de código abajo ya la incluyen lista para pegar.</p>
+                        <p>Envíala en las cabeceras HTTP de tus peticiones:</p>
                         <ul className="list-disc pl-4 space-y-1 mt-1 text-slate-400">
                             <li>Como Header: <code className="text-slate-300">x-api-key: tu_llave</code></li>
                             <li>Como Header: <code className="text-slate-300">Authorization: Bearer tu_llave</code></li>
-                            <li>En la URL: <code className="text-slate-300">?apikey=tu_llave</code></li>
                         </ul>
                     </div>
                 </div>

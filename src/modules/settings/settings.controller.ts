@@ -4,7 +4,7 @@ import path from 'path';
 import { getSettings, updateSettings, listReminders } from '../../core/db';
 import { asyncHandler } from '../../middleware/errorHandler';
 import { scrapeUrl } from '../../core/scraper';
-import { getAllConfig, getSafePublicConfig } from '../../core/config';
+import { getAllConfig, getConfig, getSafePublicConfig } from '../../core/config';
 
 const uploadDir = path.resolve('data/uploads');
 
@@ -334,6 +334,11 @@ export class SettingsController {
         manager.setProvider(provider);
 
         res.json({ success: true, provider, message: `Proveedor cambiado a '${provider}' exitosamente.` });
+    });
+
+    getWebhookKey = asyncHandler(async (_req: Request, res: Response) => {
+        const key = process.env.WEBHOOK_API_KEY || (await getConfig('WEBHOOK_API_KEY')) || '';
+        res.json({ success: true, webhookApiKey: key });
     });
 
     /**
