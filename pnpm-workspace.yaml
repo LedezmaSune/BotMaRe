@@ -7,6 +7,8 @@ allowBuilds:
   tunnelmole: true
   unrs-resolver: true
 
+blockExoticSubdeps: false
+
 minimumReleaseAgeExclude:
   - '@next/env@16.5.0'
   - '@next/eslint-plugin-next@16.5.0'

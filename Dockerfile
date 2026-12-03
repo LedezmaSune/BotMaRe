@@ -1,12 +1,14 @@
 # ═══════════════════════════════════════════════════════════════════
 #  STAGE 1: Compilación de Assets y Dashboard (Builder)
 # ═══════════════════════════════════════════════════════════════════
-FROM node:24-alpine AS builder
+FROM node:24-slim AS builder
 
 WORKDIR /app
+ENV CI=true
 
-# Herramientas nativas para compilación de dependencias (better-sqlite3)
-RUN apk add --no-cache python3 make g++
+# Herramientas base para dependencias nativas (better-sqlite3) y gitHosted (libsignal)
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 RUN npm install -g pnpm@12
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
@@ -20,11 +22,13 @@ RUN pnpm run build
 # ═══════════════════════════════════════════════════════════════════
 #  STAGE 2: Dependencias de Producción (Prod-Deps)
 # ═══════════════════════════════════════════════════════════════════
-FROM node:24-alpine AS prod-deps
+FROM node:24-slim AS prod-deps
 
 WORKDIR /app
+ENV CI=true
 
-RUN apk add --no-cache python3 make g++
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 RUN npm install -g pnpm@12
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
@@ -33,12 +37,13 @@ RUN pnpm install --prod --frozen-lockfile --network-concurrency=16
 # ═══════════════════════════════════════════════════════════════════
 #  STAGE 3: Imagen Final Segura y No Privilegiada (Runner)
 # ═══════════════════════════════════════════════════════════════════
-FROM node:24-alpine AS runner
+FROM node:24-slim AS runner
 
 WORKDIR /app
 
 # Solo curl para comprobación de salud del contenedor; sin compiladores ni toolchain
-RUN apk add --no-cache curl
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 RUN npm install -g pnpm@12
 
 ENV NODE_ENV=production
