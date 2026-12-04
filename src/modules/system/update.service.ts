@@ -191,24 +191,10 @@ export class UpdateService {
             console.log(`[UpdateService] Actualizando desde la rama/tag: ${currentBranch}`);
             await execAsync(`git fetch origin ${currentBranch}`, EXEC_OPTS);
 
-            let hasStash = false;
-            try {
-                const statusOutput = await execAsync('git status --porcelain', EXEC_OPTS);
-                if (statusOutput.stdout.trim()) {
-                    await execAsync('git stash save "Backup automático previo a actualización"', EXEC_OPTS);
-                    hasStash = true;
-                }
-            } catch (e) {}
+            try { await execAsync('git merge --abort', EXEC_OPTS); } catch {}
+            try { await execAsync('git rebase --abort', EXEC_OPTS); } catch {}
 
-            await execAsync(`git rebase origin/${currentBranch}`, EXEC_OPTS);
-
-            if (hasStash) {
-                try {
-                    await execAsync('git stash pop', EXEC_OPTS);
-                } catch (stashErr) {
-                    console.warn('[UpdateService] Conflicto o advertencia al restaurar stash:', stashErr);
-                }
-            }
+            await execAsync(`git reset --hard origin/${currentBranch}`, EXEC_OPTS);
             console.log(`[UpdateService] Código fuente sincronizado limpiamente con origin/${currentBranch}.`);
 
             // 3. Instalar nuevas dependencias asegurando gestor pnpm actualizado
@@ -240,7 +226,10 @@ export class UpdateService {
             if (fs.existsSync(prebuiltTar)) {
                 console.log('[UpdateService] Descomprimiendo Dashboard precompilado (544 KB)...');
                 const outDir = path.resolve('out');
-                if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
+                if (fs.existsSync(outDir)) {
+                    fs.rmSync(outDir, { recursive: true, force: true });
+                }
+                fs.mkdirSync(outDir, { recursive: true });
                 try {
                     await execAsync(`tar -xzf "${prebuiltTar}" -C "${outDir}"`, EXEC_OPTS);
                     console.log('[UpdateService] Dashboard precompilado instalado exitosamente en 1 segundo.');
