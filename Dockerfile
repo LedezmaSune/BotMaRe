@@ -1,7 +1,7 @@
 # ═══════════════════════════════════════════════════════════════════
 #  STAGE 1: Compilación de Assets y Dashboard (Builder)
 # ═══════════════════════════════════════════════════════════════════
-FROM node:24-slim AS builder
+FROM node:25-slim AS builder
 
 WORKDIR /app
 ENV CI=true
@@ -22,7 +22,7 @@ RUN pnpm run build
 # ═══════════════════════════════════════════════════════════════════
 #  STAGE 2: Dependencias de Producción (Prod-Deps)
 # ═══════════════════════════════════════════════════════════════════
-FROM node:24-slim AS prod-deps
+FROM node:25-slim AS prod-deps
 
 WORKDIR /app
 ENV CI=true
@@ -37,7 +37,7 @@ RUN pnpm install --prod --frozen-lockfile --network-concurrency=16
 # ═══════════════════════════════════════════════════════════════════
 #  STAGE 3: Imagen Final Segura y No Privilegiada (Runner)
 # ═══════════════════════════════════════════════════════════════════
-FROM node:24-slim AS runner
+FROM node:25-slim AS runner
 
 WORKDIR /app
 
