@@ -83,8 +83,8 @@ export function AutorespondersToggle() {
 
 export function SheetsToggle() {
     const [isEnabled, setIsEnabled] = useState(false);
-    const [sheetSettings, setSheetSettings] = useState<any>(null);
     const [loading, setLoading] = useState(true);
+    const [toggling, setToggling] = useState(false);
 
     useEffect(() => {
         const fetchSettings = async () => {
@@ -92,7 +92,6 @@ export function SheetsToggle() {
                 const res = await fetch('/api/sheets/settings');
                 if (res.ok) {
                     const data = await res.json();
-                    setSheetSettings(data);
                     setIsEnabled(!!data.isActive);
                 }
             } catch (e) {
@@ -102,34 +101,49 @@ export function SheetsToggle() {
             }
         };
         fetchSettings();
+
+        const handleExternalChange = (event: Event) => {
+            const detail = (event as CustomEvent)?.detail;
+            if (detail && typeof detail.isActive === 'boolean') {
+                setIsEnabled(detail.isActive);
+            }
+        };
+        window.addEventListener('botmare:sheets-settings-changed', handleExternalChange);
+        return () => {
+            window.removeEventListener('botmare:sheets-settings-changed', handleExternalChange);
+        };
     }, []);
 
     const toggle = async () => {
-        if (loading || !sheetSettings) return;
+        if (loading || toggling) return;
         const nextValue = !isEnabled;
         setIsEnabled(nextValue);
+        setToggling(true);
         try {
-            const payload = { ...sheetSettings, isActive: nextValue };
             const res = await fetch('/api/sheets/settings', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
+                body: JSON.stringify({ isActive: nextValue })
             });
             if (res.ok) {
-                setSheetSettings(payload);
+                const updated = await res.json();
+                setIsEnabled(Boolean(updated.isActive));
+                window.dispatchEvent(new CustomEvent('botmare:sheets-settings-changed', { detail: updated }));
             } else {
                 setIsEnabled(!nextValue); // Rollback
             }
         } catch (e) {
             setIsEnabled(!nextValue); // Rollback
+        } finally {
+            setToggling(false);
         }
     };
 
     return (
         <button 
             onClick={toggle}
-            disabled={loading}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[9px] font-black uppercase tracking-widest transition-all hover:scale-[1.03] active:scale-95 duration-300 ${
+            disabled={loading || toggling}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[9px] font-black uppercase tracking-widest transition-all hover:scale-[1.03] active:scale-95 duration-300 disabled:opacity-60 ${
                 isEnabled 
                 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.15)]' 
                 : 'bg-slate-500/5 dark:bg-slate-900/40 border-slate-200/50 dark:border-white/5 text-slate-400 dark:text-slate-500 hover:bg-slate-200/50 dark:hover:bg-slate-800/50'

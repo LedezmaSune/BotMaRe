@@ -33,24 +33,50 @@ export default function SheetsPage() {
 
     useEffect(() => {
         fetchSettings();
+
+        const handleExternalChange = (event: Event) => {
+            const detail = (event as CustomEvent)?.detail;
+            if (detail && typeof detail === 'object') {
+                setSettings((prev: any) => ({ ...prev, ...detail }));
+                if (detail.authMethod) {
+                    setActiveTab(detail.authMethod);
+                }
+            }
+        };
+        window.addEventListener('botmare:sheets-settings-changed', handleExternalChange);
+        return () => {
+            window.removeEventListener('botmare:sheets-settings-changed', handleExternalChange);
+        };
     }, []);
+
+    const persistSettings = async (override?: Record<string, any>) => {
+        const payload = { ...settings, authMethod: activeTab, ...override };
+        const res = await fetch('/api/sheets/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(data?.error || data?.message || 'Error al guardar ajustes.');
+        }
+        const saved = { ...payload, ...data };
+        setSettings(saved);
+        window.dispatchEvent(new CustomEvent('botmare:sheets-settings-changed', { detail: saved }));
+        return saved;
+    };
 
     const handleSave = async (e?: React.FormEvent) => {
         if (e) e.preventDefault();
         setIsSaving(true);
         try {
-            const payload = { ...settings, authMethod: activeTab };
-            await fetch('/api/sheets/settings', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
+            await persistSettings();
             alert('Ajustes guardados correctamente.');
-            setSettings(payload);
-        } catch (error) {
-            alert('Error al guardar ajustes.');
+        } catch (error: any) {
+            alert(error?.message || 'Error al guardar ajustes.');
+        } finally {
+            setIsSaving(false);
         }
-        setIsSaving(false);
     };
 
     const handleUploadCredentials = async () => {
@@ -89,6 +115,7 @@ export default function SheetsPage() {
     const handleSync = async () => {
         setIsSyncing(true);
         try {
+            await persistSettings();
             const res = await fetch('/api/sheets/sync', { method: 'POST' });
             const data = await res.json();
             if (data.success) {
@@ -96,15 +123,17 @@ export default function SheetsPage() {
             } else {
                 alert(`Error al sincronizar: ${data.message || data.error || 'Error desconocido del servidor'}`);
             }
-        } catch (error) {
-            alert('Error de conexión al sincronizar.');
+        } catch (error: any) {
+            alert(error?.message || 'Error de conexión al sincronizar.');
+        } finally {
+            setIsSyncing(false);
         }
-        setIsSyncing(false);
     };
 
     const handlePreview = async () => {
         setIsPreviewing(true);
         try {
+            await persistSettings();
             const res = await fetch('/api/sheets/preview');
             const data = await res.json();
             if (data.success) {
@@ -112,10 +141,11 @@ export default function SheetsPage() {
             } else {
                 alert(`Error: ${data.message || 'No se pudo cargar la vista previa.'}`);
             }
-        } catch (error) {
-            alert('Error de conexión.');
+        } catch (error: any) {
+            alert(error?.message || 'Error de conexión.');
+        } finally {
+            setIsPreviewing(false);
         }
-        setIsPreviewing(false);
     };
 
     const handleClean = async () => {
@@ -163,11 +193,16 @@ export default function SheetsPage() {
                             <input 
                                 type="checkbox" 
                                 checked={!!settings.isActive}
-                                onChange={(e) => {
-                                    const newSettings = { ...settings, isActive: e.target.checked };
-                                    setSettings(newSettings);
-                                    // Guardamos automáticamente al cambiar el master switch
-                                    fetch('/api/sheets/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...newSettings, authMethod: activeTab }) });
+                                onChange={async (e) => {
+                                    const nextChecked = e.target.checked;
+                                    const previous = settings;
+                                    setSettings({ ...settings, isActive: nextChecked });
+                                    try {
+                                        await persistSettings({ isActive: nextChecked });
+                                    } catch (err: any) {
+                                        setSettings(previous);
+                                        alert(err?.message || 'Error al actualizar el estado del módulo.');
+                                    }
                                 }}
                                 className="w-5 h-5 rounded border-app-border text-emerald-500 focus:ring-emerald-500 focus:ring-offset-app-bg bg-app-card"
                             />
@@ -346,9 +381,13 @@ export default function SheetsPage() {
                                             <div className="px-4 py-2 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 rounded-lg text-sm font-bold">
                                                 ✅ Cuenta Vinculada Correctamente
                                             </div>
-                                            <button type="button" onClick={() => {
-                                                setSettings({...settings, refreshToken: null, hasToken: false});
-                                                handleSave();
+                                            <button type="button" onClick={async () => {
+                                                try {
+                                                    await persistSettings({ refreshToken: null, hasToken: false });
+                                                    alert('Cuenta desvinculada correctamente.');
+                                                } catch (err: any) {
+                                                    alert(err?.message || 'Error al desvincular la cuenta.');
+                                                }
                                             }} className="text-red-400 text-sm hover:underline font-bold flex items-center gap-1">
                                                 <LogOut size={16} /> Desvincular Cuenta
                                             </button>

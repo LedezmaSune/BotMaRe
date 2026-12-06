@@ -16,6 +16,20 @@ interface Release {
 // Fallback local en caso de que la API de GitHub no responda
 const FALLBACK_RELEASES: Release[] = [
     {
+        version: 'V 2.8.3',
+        date: '06 Diciembre 2026',
+        title: 'Estabilidad WhatsApp QR (405), Control Reactivo de Google Sheets y Mejoras del Dashboard',
+        type: 'patch',
+        description: 'Corrección del bucle 405 que impedía generar el código QR en WhatsApp, sincronización reactiva del botón SHEETS ON/OFF con guardado previo al sincronizar o previsualizar, edición directa del .env, copia de Webhook Key en Webhooks y actualizador web endurecido para VPS.',
+        features: [
+            '📱 Conexión WhatsApp y Reinicio de QR (Error 405): Obtención dinámica de la versión actual de WhatsApp Web (fetchLatestWaWebVersion con caché), eliminación de crashes por Unhandled Rejection al cerrar el socket, limpieza completa de archivos WAL/multifile y resetSession resiliente.',
+            '📊 Google Sheets Reactivo: El interruptor SHEETS ON/OFF del header ya no sobrescribe ajustes recientes ni queda desincronizado, apagarlo desactiva en el bot las reglas importadas de Sheets y los botones "Sincronizar Ahora" y "Vista Previa" guardan cambios antes de consultar la hoja.',
+            '⚙️ Editor .env Local y 1Password Opcional: En Configuración ahora puedes editar y guardar variables directamente en .env (dejando 1Password como opción avanzada) con limpieza automática de máscaras.',
+            '🔑 Webhook API Key Copiable: Nuevo botón directo en Webhooks y Configuración para revelar/copiar WEBHOOK_API_KEY sin abrir archivos del servidor.',
+            '🔄 Actualizador Web VPS Endurecido y Next.js 16.5.0: Sincronización limpia con git reset --hard origin/main tras respaldo preventivo, compilación del dashboard más rápida preservando .next/cache y CI/Docker actualizados a Node 24 + pnpm 12.'
+        ]
+    },
+    {
         version: 'V 2.8.2',
         date: '08 Noviembre 2026',
         title: 'Integración Opcional de 1Password Secrets Manager, Setup Interactivo y Monitoreo en Telegram',

@@ -95,6 +95,15 @@ export class UpdateService {
     private getKnownReleases() {
         return [
             {
+                version: 'v2.8.3',
+                title: 'v2.8.3 - Estabilidad WhatsApp QR (405), Control Reactivo de Google Sheets y Mejoras del Dashboard',
+                date: '2026-12-06T00:00:00Z',
+                body: 'Resolución del bucle de desconexión 405 en WhatsApp (consulta dinámica de versión WA Web) y eliminación de unhandledRejection al cerrar sockets; botones y toggle SHEETS ON/OFF reactivos con guardado automático previo en Google Sheets; editor directo de .env en Configuración con 1Password opcional; copia directa de WEBHOOK_API_KEY en Webhooks y Configuración; actualización blindada para VPS y Next.js 16.5.0.',
+                prerelease: false,
+                draft: false,
+                url: 'https://github.com/LedezmaSune/BotMaRe/releases/tag/v2.8.3'
+            },
+            {
                 version: 'v2.8.2',
                 title: 'v2.8.2 - Integración Opcional de 1Password Secrets Manager, Setup Interactivo y Monitoreo en Telegram',
                 date: '2026-11-08T00:00:00Z',

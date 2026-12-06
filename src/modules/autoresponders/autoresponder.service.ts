@@ -1,4 +1,4 @@
-import { listAutoresponders, getUserState, setUserState } from '../../core/db';
+import { listAutoresponders, getUserState, setUserState, getSheetSyncSettings } from '../../core/db';
 
 // Normaliza texto: minúsculas y sin acentos/tildes
 function normalizeDiacritics(str: string): string {
@@ -22,12 +22,17 @@ export class AutoresponderService {
         const strippedNormText = stripPunctuation(normText);
 
         const currentStateId = await getUserState(jid);
+        const sheetSettings = await getSheetSyncSettings().catch(() => null);
+        const sheetsActive = Boolean(sheetSettings?.isActive);
 
         let matchedRule = null;
 
         const checkRuleMatch = (rule: any): boolean => {
             const isRuleActive = rule.isActive === true || rule.isActive === 1 || rule.isActive === '1' || rule.isActive === 'true';
             if (!isRuleActive) return false;
+
+            const isFromSheets = typeof rule.options === 'string' && rule.options.includes('sheets_synced');
+            if (isFromSheets && !sheetsActive) return false;
 
             const rawKeywords = (rule.keyword || '').split(',').map((k: string) => k.trim()).filter(Boolean);
 
