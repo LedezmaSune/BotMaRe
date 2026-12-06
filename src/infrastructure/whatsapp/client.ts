@@ -1,8 +1,10 @@
 import makeWASocket, { 
     fetchLatestBaileysVersion, 
+    fetchLatestWaWebVersion,
     makeCacheableSignalKeyStore, 
     ConnectionState,
     DisconnectReason,
+    WAVersion,
     proto
 } from '@whiskeysockets/baileys';
 import { useSQLiteAuthState } from './sqlite-auth';
@@ -10,6 +12,38 @@ import path from 'path';
 import pino from 'pino';
 
 const logger = pino({ level: 'silent' });
+const VERSION_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const FALLBACK_WA_VERSION: WAVersion = [2, 3000, 1057625226];
+
+export async function resolveWhatsAppVersion(
+    waWebFetcher: typeof fetchLatestWaWebVersion = fetchLatestWaWebVersion,
+    baileysFetcher: typeof fetchLatestBaileysVersion = fetchLatestBaileysVersion
+): Promise<{ version: WAVersion; isLatest: boolean; source: 'wa-web' | 'baileys-github' | 'bundled-fallback' }> {
+    let fallbackVersion: WAVersion = FALLBACK_WA_VERSION;
+
+    try {
+        const waWebRes = await waWebFetcher({ timeout: 10000 });
+        if (waWebRes?.isLatest && Array.isArray(waWebRes.version)) {
+            return { version: waWebRes.version, isLatest: true, source: 'wa-web' };
+        }
+        if (Array.isArray(waWebRes?.version)) {
+            fallbackVersion = waWebRes.version;
+        }
+    } catch {}
+
+    try {
+        const baileysRes = await baileysFetcher({ timeout: 10000 });
+        if (Array.isArray(baileysRes?.version)) {
+            return {
+                version: baileysRes.version,
+                isLatest: Boolean(baileysRes.isLatest),
+                source: baileysRes.isLatest ? 'baileys-github' : 'bundled-fallback'
+            };
+        }
+    } catch {}
+
+    return { version: fallbackVersion, isLatest: false, source: 'bundled-fallback' };
+}
 
 /**
  * Almacén en memoria de mensajes recientes para responder a solicitudes de reintento de descifrado (Signal Protocol E2EE).
@@ -60,6 +94,20 @@ export class WhatsAppClient {
     private rejectConnection: ((err: Error) => void) | null = null;
     private reconnectTimeout: NodeJS.Timeout | null = null;
     private isConnecting = false;
+    private cachedVersion: WAVersion | null = null;
+    private cachedVersionAt = 0;
+    private consecutive405Count = 0;
+    private isSessionRegistered = false;
+    private isResetting = false;
+
+    private createConnectionPromise(): void {
+        this.connectionPromise = new Promise<void>((resolve, reject) => {
+            this.resolveConnection = resolve;
+            this.rejectConnection = reject;
+        });
+        // Evita crashes por unhandledRejection cuando connection === 'close' rechaza sin un sendRaw esperando
+        this.connectionPromise.catch(() => {});
+    }
 
     // Control de sesión SQLite
     private authCloseFn: (() => void) | null = null;
@@ -112,17 +160,27 @@ export class WhatsAppClient {
         this.onStatusUpdate?.({ state: 'connecting', qr: this.qr || undefined });
         
         // Crear una promesa fresca que se resolverá cuando la conexión esté en estado 'open'
-        this.connectionPromise = new Promise((resolve, reject) => {
-            this.resolveConnection = resolve;
-            this.rejectConnection = reject;
-        });
+        this.createConnectionPromise();
 
         try {
             const { state, saveCreds, purgePreKeys, close: authClose, clear: authClear } = await useSQLiteAuthState(path.join('data', 'whatsapp_auth.db'));
             this.authCloseFn = authClose;
             this.authClearFn = authClear;
             this.purgePreKeysFn = purgePreKeys;
-            const { version } = await fetchLatestBaileysVersion();
+            this.isSessionRegistered = Boolean(state.creds?.registered);
+
+            let version: WAVersion;
+            if (this.cachedVersion && (Date.now() - this.cachedVersionAt < VERSION_CACHE_TTL_MS)) {
+                version = this.cachedVersion;
+            } else {
+                const resolved = await resolveWhatsAppVersion();
+                version = resolved.version;
+                if (resolved.isLatest) {
+                    this.cachedVersion = version;
+                    this.cachedVersionAt = Date.now();
+                }
+                console.log(`[WhatsAppClient] Conectando con WA Web v${version.join('.')} (${resolved.source})`);
+            }
 
             this.socket = makeWASocket({
                 version,
@@ -157,15 +215,20 @@ export class WhatsAppClient {
             this.socket.ev.on('creds.update', saveCreds);
 
             this.socket.ev.on('connection.update', (update: Partial<ConnectionState>) => {
+                if (this.isResetting) return;
+
                 const { connection, lastDisconnect, qr } = update;
                 
                 if (qr) {
+                    this.consecutive405Count = 0;
                     this.qr = qr;
                     this.state = 'connecting';
                     this.onStatusUpdate?.({ state: 'connecting', qr });
                 }
 
                 if (connection === 'open') {
+                    this.consecutive405Count = 0;
+                    this.isSessionRegistered = true;
                     this.state = 'connected';
                     this.qr = null;
                     this.isConnecting = false;
@@ -206,17 +269,35 @@ export class WhatsAppClient {
                         this.resolveConnection = null;
                     }
                     // Crear una nueva connectionPromise para que cualquier sendRaw encolado espere la reconexión
-                    this.connectionPromise = new Promise((resolve, reject) => {
-                        this.resolveConnection = resolve;
-                        this.rejectConnection = reject;
-                    });
+                    this.createConnectionPromise();
 
                     this.onStatusUpdate?.({ state: 'disconnected' });
                     
                     const statusCode = (lastDisconnect?.error as any)?.output?.statusCode;
                     const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
                     
-                    if (shouldReconnect) {
+                    if (statusCode === 405) {
+                        this.cachedVersion = null;
+                        this.cachedVersionAt = 0;
+                        this.consecutive405Count += 1;
+
+                        if (this.consecutive405Count >= 3 && !this.isSessionRegistered) {
+                            console.warn('[WhatsAppClient] Múltiples rechazos (Código: 405) sin sesión registrada. Limpiando credenciales para regenerar QR...');
+                            this.qr = null;
+                            this.authClearFn?.();
+                            this.consecutive405Count = 0;
+                            this.reconnectTimeout = setTimeout(() => {
+                                void this.connect();
+                            }, 2000);
+                        } else {
+                            const delay = Math.min(30000, 5000 * Math.pow(2, Math.min(this.consecutive405Count - 1, 3)));
+                            console.log(`[WhatsAppClient] Conexión cerrada (Código: 405). Reintentando en ${delay/1000}s (refrescando versión WA Web)...`);
+                            this.reconnectTimeout = setTimeout(() => {
+                                void this.connect();
+                            }, delay);
+                        }
+                    } else if (shouldReconnect) {
+                        this.consecutive405Count = 0;
                         const isRestartRequired = statusCode === DisconnectReason.restartRequired;
                         const delay = isRestartRequired ? 1000 : 5000; 
                         
@@ -225,6 +306,8 @@ export class WhatsAppClient {
                             void this.connect();
                         }, delay);
                     } else {
+                        this.consecutive405Count = 0;
+                        this.isSessionRegistered = false;
                         console.log('[WhatsAppClient] Sesión cerrada permanentemente (Logged Out). Limpiando credenciales para nuevo QR...');
                         this.qr = null;
                         this.authClearFn?.();
@@ -359,45 +442,68 @@ export class WhatsAppClient {
     }
 
     async resetSession() {
-        if (this.reconnectTimeout) {
-            clearTimeout(this.reconnectTimeout);
-            this.reconnectTimeout = null;
-        }
+        this.isResetting = true;
+        try {
+            if (this.reconnectTimeout) {
+                clearTimeout(this.reconnectTimeout);
+                this.reconnectTimeout = null;
+            }
 
-        if (this.socket) {
-            try {
-                await this.socket.logout().catch(() => null);
-            } catch (e) {}
-            try {
-                this.socket.ev.removeAllListeners();
-                this.socket.end(undefined);
-            } catch (e) {}
+            const wasConnected = this.state === 'connected';
+            const activeSocket = this.socket;
             this.socket = null;
-        }
 
-        if (this.authClearFn) {
-            console.log('[WhatsAppClient] Limpiando credenciales de sesión en SQLite...');
-            try {
-                this.authClearFn();
-            } catch (e) {}
-        }
+            if (activeSocket) {
+                if (wasConnected) {
+                    try {
+                        await Promise.race([
+                            activeSocket.logout().catch(() => null),
+                            new Promise(resolve => setTimeout(resolve, 3000))
+                        ]);
+                    } catch (e) {}
+                }
+                try {
+                    activeSocket.ev.removeAllListeners();
+                    activeSocket.end(undefined);
+                } catch (e) {}
+            }
 
-        if (this.authCloseFn) {
-            console.log('[WhatsAppClient] Cerrando conexión de base de datos de sesión...');
-            try {
-                this.authCloseFn();
-            } catch (e) {}
-            this.authCloseFn = null;
-        }
+            if (this.authClearFn) {
+                console.log('[WhatsAppClient] Limpiando credenciales de sesión en SQLite...');
+                try {
+                    this.authClearFn();
+                } catch (e) {}
+                this.authClearFn = null;
+            }
 
-        this.messageCache.clear();
-        this.connectionPromise = null;
-        this.resolveConnection = null;
-        this.rejectConnection = null;
-        this.isConnecting = false;
-        this.qr = null;
-        this.state = 'disconnected';
-        this.onStatusUpdate?.({ state: 'disconnected' });
+            if (this.authCloseFn) {
+                console.log('[WhatsAppClient] Cerrando conexión de base de datos de sesión...');
+                try {
+                    this.authCloseFn();
+                } catch (e) {}
+                this.authCloseFn = null;
+            }
+
+            if (this.reconnectTimeout) {
+                clearTimeout(this.reconnectTimeout);
+                this.reconnectTimeout = null;
+            }
+
+            this.cachedVersion = null;
+            this.cachedVersionAt = 0;
+            this.consecutive405Count = 0;
+            this.isSessionRegistered = false;
+            this.messageCache.clear();
+            this.connectionPromise = null;
+            this.resolveConnection = null;
+            this.rejectConnection = null;
+            this.isConnecting = false;
+            this.qr = null;
+            this.state = 'disconnected';
+            this.onStatusUpdate?.({ state: 'disconnected' });
+        } finally {
+            this.isResetting = false;
+        }
     }
 
     async getGroups() {

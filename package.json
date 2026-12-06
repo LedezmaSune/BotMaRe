@@ -17,7 +17,7 @@
     "setup": "node -e \"const fs=require('fs'); if(!fs.existsSync('.env')) fs.copyFileSync('.env.example', '.env')\" && pnpm install",
     "setup:secrets": "node bin/generate-secrets.js",
     "setup:provider": "node bin/setup-secrets-provider.js",
-    "reset:wa": "rimraf data/whatsapp_auth.db auth_info_baileys",
+    "reset:wa": "rimraf data/whatsapp_auth.db data/whatsapp_auth.db-wal data/whatsapp_auth.db-shm data/auth_info_baileys auth_info_baileys",
     "tunnel": "cloudflared tunnel --url http://localhost:8000",
     "pm2:start": "node bin/check-build.js && pm2 start ecosystem.config.js",
     "pm2:stop": "pm2 stop ecosystem.config.js",

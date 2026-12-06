@@ -72,21 +72,32 @@ export class SystemController {
         }
 
         // 2. Intentar remover archivos remanentes de manera segura (tolerante a bloqueos de SO)
-        const authDbPath = path.resolve('data/whatsapp_auth.db');
-        if (fs.existsSync(authDbPath)) {
-            try {
-                fs.unlinkSync(authDbPath);
-                console.log('[System] Archivo de base de datos de autenticación eliminado.');
-            } catch (e) {
-                console.log('[System] Base de datos vaciada mediante SQLite (archivo físico retenido temporalmente por el SO).');
+        const authDbFiles = [
+            path.resolve('data/whatsapp_auth.db'),
+            path.resolve('data/whatsapp_auth.db-wal'),
+            path.resolve('data/whatsapp_auth.db-shm'),
+        ];
+        for (const authFile of authDbFiles) {
+            if (fs.existsSync(authFile)) {
+                try {
+                    fs.unlinkSync(authFile);
+                    console.log(`[System] Archivo de autenticación eliminado: ${path.basename(authFile)}`);
+                } catch (e) {
+                    console.log(`[System] Archivo retenido temporalmente por el SO (${path.basename(authFile)}): vaciado lógico aplicado.`);
+                }
             }
         }
 
-        const legacyDir = path.resolve('auth_info_baileys');
-        if (fs.existsSync(legacyDir)) {
-            try {
-                fs.rmSync(legacyDir, { recursive: true, force: true });
-            } catch (e) {}
+        const authDirs = [
+            path.resolve('data/auth_info_baileys'),
+            path.resolve('auth_info_baileys'),
+        ];
+        for (const authDir of authDirs) {
+            if (fs.existsSync(authDir)) {
+                try {
+                    fs.rmSync(authDir, { recursive: true, force: true });
+                } catch (e) {}
+            }
         }
 
         // 3. Re-inicializar cliente para generar el nuevo código QR inmediatamente
