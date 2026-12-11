@@ -37,28 +37,30 @@ export class MessageService {
         return formatWhatsAppJid(jid);
     }
 
-    async sendMessage(jid: string, text: string) {
+    async sendMessage(jid: string, text: string, options?: { skipTyping?: boolean }) {
         if (!text || typeof text !== 'string' || text.trim() === '') {
             throw new Error('[MessageService] No se puede enviar un mensaje con texto vacío.');
         }
         const target = this.formatJid(jid);
         
-        // Simular escritura solo para chats individuales
+        // Simular escritura solo para chats individuales (anti-ban), salvo que se solicite envío rápido
         // En grupos puede causar errores not-acceptable en sesiones nuevas
-        if (!target.endsWith('@g.us')) {
-            const typingTime = Math.min(text.length * 50, 4000);
-            await this.client.sendPresence(target, 'composing');
-            await new Promise(r => setTimeout(r, 1000 + Math.random() * typingTime));
-            await this.client.sendPresence(target, 'paused');
-        } else {
-            // Pausa mínima para no saturar
-            await new Promise(r => setTimeout(r, 500));
+        if (!options?.skipTyping) {
+            if (!target.endsWith('@g.us')) {
+                const typingTime = Math.min(text.length * 40, 2200);
+                await this.client.sendPresence(target, 'composing');
+                await new Promise(r => setTimeout(r, 800 + Math.random() * typingTime));
+                await this.client.sendPresence(target, 'paused');
+            } else {
+                // Pausa mínima para no saturar
+                await new Promise(r => setTimeout(r, 300));
+            }
         }
 
         return await this.client.sendRaw(target, { text });
     }
 
-    async sendMedia(jid: string, filePath: string, caption?: string, mimeType?: string, fileName?: string) {
+    async sendMedia(jid: string, filePath: string, caption?: string, mimeType?: string, fileName?: string, options?: { skipTyping?: boolean }) {
         const target = this.formatJid(jid);
         
         if (!fs.existsSync(filePath)) {
@@ -117,8 +119,8 @@ export class MessageService {
             message.fileName = fileName || path.basename(filePath);
         }
 
-        // Simular presencia de carga para chats individuales
-        if (!target.endsWith('@g.us')) {
+        // Simular presencia de carga para chats individuales (una sola vez, anti-ban)
+        if (!options?.skipTyping && !target.endsWith('@g.us')) {
             if (isAudio) {
                 // Simular "Grabando audio..." por 2 a 4 segundos
                 await this.client.sendPresence(target, 'recording');
@@ -134,7 +136,7 @@ export class MessageService {
         return await this.client.sendRaw(target, message);
     }
 
-    async sendMediaFromUrl(jid: string, url: string, caption?: string, mediaType: 'image' | 'document' | 'video' | 'audio' = 'image') {
+    async sendMediaFromUrl(jid: string, url: string, caption?: string, mediaType: 'image' | 'document' | 'video' | 'audio' = 'image', options?: { skipTyping?: boolean }) {
         const target = this.formatJid(jid);
         
         let downloadUrl = url.trim();
@@ -281,20 +283,9 @@ export class MessageService {
 
         console.log(`[MessageService] Guardado temporalmente en ${tempPath}. Enviando a WhatsApp...`);
 
-        // Simular presencia de carga para chats individuales
-        if (!target.endsWith('@g.us')) {
-            if (mediaType === 'audio') {
-                await this.client.sendPresence(target, 'recording');
-            } else {
-                await this.client.sendPresence(target, 'composing');
-            }
-            await new Promise(r => setTimeout(r, 1500 + Math.random() * 1500));
-            await this.client.sendPresence(target, 'paused');
-        }
-
         try {
-            // Enviar archivo local
-            return await this.sendMedia(target, tempPath, caption, mimeType, fileName);
+            // Enviar archivo local (sendMedia ya gestiona una única simulación de presencia anti-ban)
+            return await this.sendMedia(target, tempPath, caption, mimeType, fileName, options);
         } finally {
             // Eliminar temporal
             try {

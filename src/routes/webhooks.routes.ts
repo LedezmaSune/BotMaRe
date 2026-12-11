@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { NotificationHub } from '../core/notificationHub';
 import { UpdateService } from '../modules/system/update.service';
 import { MessageService } from '../modules/messages/message.service';
+import { WebhookQueueService } from '../modules/webhooks/webhook-queue.service';
 
 const updateService = new UpdateService();
 
@@ -94,6 +95,7 @@ export function verifyGitHubSignature(req: Request): { valid: boolean; status?: 
  */
 export function createWebhooksRouter(waService: MessageService) {
     const router = Router();
+    const webhookQueue = new WebhookQueueService(waService);
     router.use(express.urlencoded({ extended: true }));
 
     /**
@@ -213,35 +215,155 @@ export function createWebhooksRouter(waService: MessageService) {
 
     router.post('/incoming', requireWebhookAuth, async (req: Request, res: Response): Promise<any> => {
         try {
-            const { phone, message, mediaUrl, mediaType } = req.body;
+            // Modo lote (Batch): ideal para Google Apps Script enviando varias filas en 1 sola llamada
+            if (Array.isArray(req.body?.messages)) {
+                const items = req.body.messages;
+                if (items.length === 0) {
+                    return res.status(400).json({
+                        success: false,
+                        error: "El arreglo 'messages' no puede estar vacío."
+                    });
+                }
+                if (items.length > 50) {
+                    return res.status(400).json({
+                        success: false,
+                        error: "Máximo 50 mensajes por lote (batch) para proteger la cuenta."
+                    });
+                }
+
+                const jobs: Array<{ jobId: string; phone: string; status: string; duplicate: boolean }> = [];
+                let duplicates = 0;
+
+                for (let idx = 0; idx < items.length; idx++) {
+                    const item = items[idx];
+                    if (!item?.phone || (!item?.message && !item?.mediaUrl)) {
+                        return res.status(400).json({
+                            success: false,
+                            error: `Elemento #${idx + 1} inválido: se requiere 'phone' y al menos 'message' o 'mediaUrl'.`
+                        });
+                    }
+                }
+
+                for (const item of items) {
+                    const { job, duplicate } = webhookQueue.enqueue({
+                        phone: item.phone,
+                        message: item.message,
+                        mediaUrl: item.mediaUrl,
+                        mediaType: item.mediaType,
+                        fast: Boolean(item.fast),
+                        idempotencyKey: item.idempotencyKey || item.eventId,
+                    });
+                    if (duplicate) duplicates++;
+                    jobs.push({
+                        jobId: job.id,
+                        phone: job.phone,
+                        status: job.status,
+                        duplicate,
+                    });
+                }
+
+                console.log(`[Webhooks] 🚀 Lote encolado: ${jobs.length} mensajes (${duplicates} duplicados)`);
+                return res.status(202).json({
+                    success: true,
+                    queued: true,
+                    count: jobs.length,
+                    duplicates,
+                    jobs,
+                    message: `Lote de ${jobs.length} mensajes encolado para envío ordenado a WhatsApp.`
+                });
+            }
+
+            // Modo individual
+            const { phone, message, mediaUrl, mediaType, fast, idempotencyKey, eventId } = req.body;
             if (!phone || (!message && !mediaUrl)) {
                 return res.status(400).json({ 
                     success: false, 
                     error: "Faltan parámetros obligatorios: se requiere 'phone' y al menos 'message' o 'mediaUrl'." 
                 });
             }
-            console.log(`[Webhooks] 🚀 Recibida solicitud Zapier/Make/GAS para ${phone}`);
-            if (mediaUrl) {
-                const type = mediaType || (mediaUrl.includes('download') || mediaUrl.includes('.pdf') ? 'document' : 'image');
-                const captionText = message && typeof message === 'string' && message.trim().length > 0 ? message.trim() : undefined;
-                await waService.sendMediaFromUrl(phone, mediaUrl, captionText, type as any);
-            } else {
-                await waService.sendMessage(phone, message);
+
+            const headerIdempotencyKey = req.headers['x-idempotency-key'] as string | undefined;
+            const resolvedKey = headerIdempotencyKey || idempotencyKey || eventId;
+            const isSyncMode = req.query.sync === 'true' || req.body.sync === true;
+
+            console.log(`[Webhooks] 🚀 Recibida solicitud para ${phone} (modo=${isSyncMode ? 'sync' : 'async'}, fast=${Boolean(fast)})`);
+
+            if (isSyncMode) {
+                const { job, duplicate } = await webhookQueue.enqueueAndWait({
+                    phone,
+                    message,
+                    mediaUrl,
+                    mediaType,
+                    fast: Boolean(fast),
+                    idempotencyKey: resolvedKey,
+                });
+                return res.json({
+                    success: true,
+                    duplicate,
+                    jobId: job.id,
+                    durationMs: job.durationMs,
+                    message: duplicate
+                        ? 'Evento duplicado ya procesado.'
+                        : 'Mensaje enviado exitosamente a WhatsApp.'
+                });
             }
-            return res.json({ success: true, message: 'Mensaje enviado exitosamente a WhatsApp.' });
+
+            const { job, duplicate } = webhookQueue.enqueue({
+                phone,
+                message,
+                mediaUrl,
+                mediaType,
+                fast: Boolean(fast),
+                idempotencyKey: resolvedKey,
+            });
+
+            return res.status(202).json({
+                success: true,
+                queued: true,
+                duplicate,
+                jobId: job.id,
+                status: job.status,
+                message: duplicate
+                    ? 'Evento duplicado ya procesado.'
+                    : 'Mensaje encolado para envío a WhatsApp.'
+            });
         } catch (error: any) {
             console.error('[Webhooks] ❌ Error:', error.message);
             return res.status(500).json({ success: false, error: error.message });
         }
     });
 
+    // Endpoints de monitoreo para el Dashboard (protegidos automáticamente por basicAuth)
+    router.get('/logs', (_req: Request, res: Response) => {
+        const logs = webhookQueue.getLogs(50);
+        res.json({ success: true, ...logs });
+    });
+
+    router.post('/retry/:id', (req: Request, res: Response) => {
+        const jobId = String(req.params.id || '');
+        const retried = webhookQueue.retryJob(jobId);
+        if (!retried) {
+            return res.status(404).json({
+                success: false,
+                error: 'No se encontró un envío fallido con ese ID para reintentar.'
+            });
+        }
+        return res.status(202).json({
+            success: true,
+            job: retried,
+            message: 'Reintento encolado correctamente.'
+        });
+    });
+
     router.get('/status', requireWebhookAuth, (req: Request, res: Response) => {
+        const { stats } = webhookQueue.getLogs(0);
         res.status(200).json({ 
             status: 'active', 
             githubWebhookUrl: '/api/webhooks/github',
             incomingWebhookUrl: '/api/webhooks/incoming',
             autoDeploy: process.env.AUTO_DEPLOY === 'true',
-            authMethod: 'Bearer Token or x-api-key'
+            authMethod: 'Bearer Token or x-api-key',
+            queue: stats
         });
     });
 
