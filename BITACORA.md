@@ -1,9 +1,31 @@
 # 📓 Bitácora de Desarrollo - BotMaRe
 
 > [!NOTE]
-> **ESTADO: VERSIÓN 2.7.0 ESTABLE Y BLINDADA 🚀**
+> **ESTADO: VERSIÓN 2.8.4 ESTABLE Y BLINDADA 🚀**
 > 
-> *Blindaje Criptográfico E2EE Baileys, reconexión atómica, soporte de base de datos desacoplada (LowDB / MongoDB / SQLite), sistema de plugins con IA nativa y suite de pruebas Vitest automatizada.*
+> *Cola FIFO asíncrona anti-ban para Webhooks (Google Apps Script / Make / Zapier), Monitor de Entregas en Vivo, conexión WhatsApp QR resiliente ante código 405, control reactivo de Google Sheets y editor directo de `.env`.*
+
+## Fecha: 11 de Diciembre de 2026
+
+### ✅ Release v2.8.4 (Webhooks Asíncronos Anti-Ban y Monitor en Vivo)
+1. **Cola FIFO Asíncrona (`WebhookQueueService`):**
+   - `POST /api/webhooks/incoming` ahora responde al instante con `HTTP 202 Accepted` y `jobId` (sin bloquear `UrlFetchApp.fetch()` en Google Apps Script), manteniendo modo `?sync=true` opcional.
+   - Procesamiento secuencial con respiro anti-ban (`600–1200 ms`) solo en ráfagas y hasta 3 reintentos automáticos ante micro-cortes de WhatsApp.
+2. **Soporte de Lotes, Idempotencia y Corrección de Doble Espera:**
+   - Soporte para `{ messages: [...] }` (hasta 50 mensajes en una sola petición HTTP) e `idempotencyKey` / `x-idempotency-key` para evitar duplicados.
+   - Eliminada la doble simulación de *"Escribiendo..."* en `sendMediaFromUrl`; se mantiene protección anti-ban por defecto con bandera opcional `"fast": true`.
+3. **Monitor en Vivo y Manual Actualizado:**
+   - Nueva tabla de entregas en `/webhooks` con KPIs, latencia por envío y botón **Reintentar** (`GET /api/webhooks/logs`, `POST /api/webhooks/retry/:id`).
+   - Snippets de Google Apps Script actualizados (individual y por lote) y nueva documentación en `/manual` y `README.md`.
+
+## Fecha: 06 de Diciembre de 2026
+
+### ✅ Release v2.8.3 (WhatsApp QR 405, Google Sheets Reactivo y Dashboard)
+1. **Estabilidad WhatsApp QR (Error 405):**
+   - Resolución dinámica de versión viva de WhatsApp Web (`fetchLatestWaWebVersion` con caché), eliminación de crashes por `Unhandled Rejection` y limpieza completa de archivos WAL/multifile en `resetSession`.
+2. **Google Sheets Reactivo y Configuración `.env`:**
+   - Sincronización en tiempo real entre `SHEETS ON/OFF` y `/sheets`, desactivación efectiva de respuestas `sheets_synced` al apagar el módulo y auto-guardado antes de sincronizar o previsualizar.
+   - Editor directo de `.env` en `/settings` con 1Password opcional, botón de copia para `WEBHOOK_API_KEY` y actualizador VPS endurecido.
 
 ## Fecha: 15 de Octubre de 2026
 

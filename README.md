@@ -1,13 +1,13 @@
 <div align="center">
-  <img src="https://img.shields.io/badge/BotMaRe-v2.8.2-6366f1?style=for-the-badge&logo=probot" alt="BotMaRe Banner"/>
+  <img src="https://img.shields.io/badge/BotMaRe-v2.8.4-6366f1?style=for-the-badge&logo=probot" alt="BotMaRe Banner"/>
   <h1>🦊 BotMaRe - Dashboard</h1>
   <p><strong>La plataforma definitiva de automatización para WhatsApp impulsada por Inteligencia Artificial, Orquestación Multi-Proveedor y Despliegue Multi-Plataforma.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Version-2.8.2-indigo?style=flat-square" alt="Version 2.8.1"/>
-    <img src="https://img.shields.io/badge/Tests-208%20Passed-success?style=flat-square" alt="Tests 196 Passed"/>
+    <img src="https://img.shields.io/badge/Version-2.8.4-indigo?style=flat-square" alt="Version 2.8.4"/>
+    <img src="https://img.shields.io/badge/Tests-220%20Passed-success?style=flat-square" alt="Tests 220 Passed"/>
     <img src="https://img.shields.io/badge/Node.js-20.19.0+-339933?logo=nodedotjs&logoColor=white&style=flat-square" alt="Node.js"/>
-    <img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&style=flat-square" alt="Next.js"/>
+    <img src="https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&style=flat-square" alt="Next.js"/>
     <img src="https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white&style=flat-square" alt="TypeScript"/>
     <img src="https://img.shields.io/badge/Baileys-6.7.24%20(E2EE%20Hardened)-25D366?logo=whatsapp&logoColor=white&style=flat-square" alt="Baileys"/>
     <img src="https://img.shields.io/badge/License-ISC-blue?style=flat-square" alt="License"/>
@@ -63,7 +63,8 @@
 | 🛡️ **Blindaje Criptográfico Signal / Baileys** | Transporte E2EE con resolución segura de reintentos (`getMessage`), eliminando bloqueos de *"Esperando mensaje"* y protegiendo la conexión durante reconexiones en caliente. |
 | ⚡ **Diagnóstico de IAs Live** | Pruebas de latencia y estado desde consola (`pnpm test:llm`), Telegram (`/diagnostico`) y Web (`⚡ Probar Conexiones IA`). |
 | 📄 **IA Multimodal, Documentos y OCR** | Extracción nativa de PDF, Excel (XLSX), Word (DOCX) y TXT, visión artificial (OCR imagen a texto) y transcripción de notas de voz con Whisper. |
-| 📊 **Sincronización Google Sheets** | Actualización automática periódica (15m, 1h, 12h o manual) de auto-respuestas y plantillas desde hojas de cálculo de Google. |
+| 📊 **Sincronización Google Sheets** | Control reactivo `SHEETS ON/OFF` sincronizado con el motor de respuestas, guardado automático previo al sincronizar/previsualizar y actualización periódica (15m, 1h, 12h o manual). |
+| 🔗 **Webhooks Asíncronos (GAS / Make / Zapier)** | Cola FIFO anti-ban (`HTTP 202 Accepted`), envíos por lote (`messages: [...]`), idempotencia (`idempotencyKey`), 3 reintentos automáticos y monitor de entregas en vivo en `/webhooks`. |
 | 📱 **WhatsApp Agent** | Comprensión de imágenes (Visión), transcripción de notas de voz (Whisper), documentos y QR/Pairing Code instantáneo. |
 | 🦊 **Asistente Telegram** | Control remoto total por comandos (`/diagnostico`, `/actualizar`, `/backup`, `/start`) y botones interactivos. |
 | 📢 **Difusión con Spintax** | Campañas masivas anti-spam con variación de frases y macros de contacto dinámicas. |
@@ -72,7 +73,7 @@
 | 🗄️ **Persistencia Desacoplada** | Arquitectura multi-driver mediante `IDatabaseAdapter` con soporte intercambiable para LowDB (JSON), MongoDB Atlas y SQLite WAL, erradicando E/S bloqueante en CRM y telemetría. |
 | 🔒 **Hardening Integral de Seguridad** | Autenticación timing-safe en webhooks (`crypto.timingSafeEqual`), cifrado AES-256-GCM para respaldos, rate limiting con bloqueo por fuerza bruta y blindaje SSRF con DNS estricto. |
 | 🐳 **Docker Multi-Stage No-Root** | Contenedor productivo ultra-ligero basado en `node:20-alpine` bajo usuario no privilegiado `node`, sin compiladores C++ y con healthcheck en `/healthz`. |
-| 🧪 **Suite de 208 Tests Automatizados** | 25 suites de pruebas unitarias, de integración real y de contrato bajo Vitest, y cero errores de compilación TypeScript. |
+| 🧪 **Suite de 220 Tests Automatizados** | 29 suites de pruebas unitarias, de integración real y de contrato bajo Vitest, y cero errores de compilación TypeScript. |
 | ☁️ **Infraestructura como Código** | Archivos `main.tf` listos para aprovisionar VPS en AWS, Hetzner, DigitalOcean u Oracle Cloud. |
 
 ---
@@ -631,6 +632,17 @@ Ejecución continua 24/7 en servidores de producción:
 ---
 
 ## 🔄 Historial de Actualizaciones (Changelog)
+
+- **[2.8.4] - 2026-12-11:** Cola Asíncrona Anti-Ban para Webhooks, Envíos por Lote, Idempotencia y Monitor en Vivo:
+  - 🚀 **Cola FIFO Asíncrona (`HTTP 202 Accepted`):** `POST /api/webhooks/incoming` encola los mensajes y responde en <50 ms (ideal para **Google Apps Script / Sheets**, Make y Zapier sin bloqueos ni timeouts), manteniendo soporte `?sync=true` opcional.
+  - 🛡️ **Anti-Ban Equilibrado y Fin de Doble Espera:** Se corrigió la doble simulación de *"Escribiendo..."* en `sendMediaFromUrl`, se conserva la simulación humana por defecto con respiro entre ráfagas (`600–1200 ms`) y se añade `"fast": true` opcional para alertas urgentes.
+  - 📦 **Envíos por Lote (`messages: [...]`) e Idempotencia:** Permite mandar hasta 50 filas de Google Sheets en una sola llamada `UrlFetchApp.fetch()`, con `idempotencyKey` (o cabecera `x-idempotency-key`) para evitar duplicados y hasta 3 reintentos automáticos.
+  - 📊 **Monitor de Entregas en Vivo (`/webhooks`):** KPIs en tiempo real (En cola, Enviados, Fallidos, Latencia promedio), tabla de los últimos 50 envíos con botón **Reintentar** (`POST /api/webhooks/retry/:id`) y snippet de Google Apps Script actualizado.
+
+- **[2.8.3] - 2026-12-06:** Estabilidad WhatsApp QR (405), Control Reactivo de Google Sheets y Mejoras del Dashboard:
+  - 📱 **Resolución del Error `405` y Reinicio de QR:** Consulta dinámica de versión viva de WhatsApp Web (`fetchLatestWaWebVersion` con caché de 6h), eliminación de `Unhandled Rejection` al cerrar sockets, limpieza completa de archivos WAL/multifile y `resetSession()` resiliente.
+  - 📊 **Google Sheets Reactivo:** El interruptor `SHEETS ON/OFF` del header ya no sobrescribe ajustes recientes, apagarlo pausa realmente las respuestas sincronizadas de Sheets en el bot, y los botones *Sincronizar Ahora* / *Vista Previa* guardan automáticamente antes de consultar.
+  - ⚙️ **Editor `.env` Directo y Webhook Key Copiable:** Edición directa del archivo `.env` en `/settings` con 1Password como opción avanzada, botón directo para copiar `WEBHOOK_API_KEY` en `/webhooks` y `/settings`, actualizador VPS endurecido (`git reset --hard origin/main`) y Next.js `16.5.0`.
 
 - **[2.8.2] - 2026-11-08:** Integración Opcional de 1Password Secrets Manager, Setup Interactivo y Monitoreo en Telegram:
   - 🔐 **Gestor de Secretos Multi-Proveedor (`SecretProviderManager`):** Arquitectura desacoplada basada en el patrón Strategy con soporte dinámico para `dotenv` (local tradicional), `environment` (variables del sistema/Docker) y `1password` (1Password CLI).

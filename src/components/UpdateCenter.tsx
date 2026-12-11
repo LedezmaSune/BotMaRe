@@ -16,6 +16,20 @@ interface Release {
 // Fallback local en caso de que la API de GitHub no responda
 const FALLBACK_RELEASES: Release[] = [
     {
+        version: 'V 2.8.4',
+        date: '11 Diciembre 2026',
+        title: 'Cola Asíncrona Anti-Ban para Webhooks, Envíos por Lote, Idempotencia y Monitor en Vivo',
+        type: 'minor',
+        description: 'Optimización integral del motor de webhooks pensada para Google Sheets / Apps Script, Make y Zapier: respuesta inmediata 202 Accepted, cola secuencial anti-ban con reintentos automáticos, soporte por lotes, prevención de duplicados y monitor en tiempo real en /webhooks.',
+        features: [
+            '🚀 Cola FIFO Asíncrona (HTTP 202 Accepted): POST /api/webhooks/incoming encola los mensajes y responde en <50 ms para que Google Apps Script nunca se trabe ni dé timeout (mantiene ?sync=true opcional).',
+            '🛡️ Anti-Ban Equilibrado sin Doble Espera: Corregida la doble simulación de "Escribiendo..." en adjuntos multimedia (sendMediaFromUrl), manteniendo protección humana por defecto, respiro en ráfagas (600–1200 ms) y bandera opcional "fast": true.',
+            '📦 Envíos por Lote e Idempotencia: Acepta { messages: [...] } (hasta 50 envíos en una sola llamada HTTP) e idempotencyKey / x-idempotency-key para ignorar duplicados, con hasta 3 reintentos automáticos.',
+            '📊 Monitor de Entregas en Vivo (/webhooks): KPIs en tiempo real (En Cola, Enviados, Fallidos, Latencia Promedio), tabla de los últimos 50 envíos con botón Reintentar y snippets GAS actualizados.',
+            '📘 Documentación y Manual Actualizados: Nuevas guías en /manual, README.md y BITACORA.md cubriendo Webhooks asíncronos y control reactivo de Google Sheets.'
+        ]
+    },
+    {
         version: 'V 2.8.3',
         date: '06 Diciembre 2026',
         title: 'Estabilidad WhatsApp QR (405), Control Reactivo de Google Sheets y Mejoras del Dashboard',

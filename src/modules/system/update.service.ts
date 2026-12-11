@@ -95,6 +95,15 @@ export class UpdateService {
     private getKnownReleases() {
         return [
             {
+                version: 'v2.8.4',
+                title: 'v2.8.4 - Cola Asíncrona Anti-Ban para Webhooks, Envíos por Lote, Idempotencia y Monitor en Vivo',
+                date: '2026-12-11T00:00:00Z',
+                body: 'Nueva cola FIFO asíncrona (HTTP 202 Accepted) optimizada para Google Apps Script / Make / Zapier sin bloqueos ni timeouts, corrección de la doble simulación de escritura en multimedia, soporte para envíos por lote (messages: [...]), idempotencyKey contra duplicados, 3 reintentos automáticos y Monitor de Entregas en Vivo con botón de reintento en /webhooks.',
+                prerelease: false,
+                draft: false,
+                url: 'https://github.com/LedezmaSune/BotMaRe/releases/tag/v2.8.4'
+            },
+            {
                 version: 'v2.8.3',
                 title: 'v2.8.3 - Estabilidad WhatsApp QR (405), Control Reactivo de Google Sheets y Mejoras del Dashboard',
                 date: '2026-12-06T00:00:00Z',

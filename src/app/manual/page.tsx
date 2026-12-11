@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, Rocket, Zap, Brain, ShieldCheck, History, ArrowRight, MessageCircle } from 'lucide-react';
+import { BookOpen, Rocket, Zap, Brain, ShieldCheck, ArrowRight, MessageCircle, Webhook, Database } from 'lucide-react';
 import { ModuleGuard } from '@/components/ModuleGuard';
 
 export default function ManualPage() {
@@ -171,6 +171,54 @@ export default function ManualPage() {
                                 <li className="flex items-start gap-2">
                                     <ArrowRight size={16} className="text-blue-400 shrink-0 mt-0.5" />
                                     <span><b>Respaldo JSON:</b> Usa el botón de Respaldar/Importar para descargar todas tus reglas y portarlas a otras instalaciones.</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </section>
+
+                    {/* Webhooks & Google Apps Script */}
+                    <section className="bg-app-card border border-app-border rounded-3xl p-8 shadow-xl relative overflow-hidden group">
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 blur-3xl rounded-full -mr-10 -mt-10 transition-all group-hover:bg-emerald-500/10"></div>
+                        <div className="flex items-center gap-3 mb-6">
+                            <Webhook className="text-emerald-500" size={24} />
+                            <h2 className="text-xl font-black text-app-text tracking-tight">Webhooks & Google Apps Script</h2>
+                        </div>
+                        <div className="space-y-4 text-sm text-app-text-muted">
+                            <p>Conecta Google Sheets, Forms, Make o Zapier con envío asíncrono y protección anti-ban.</p>
+                            <ul className="space-y-3">
+                                <li className="flex items-start gap-2">
+                                    <ArrowRight size={16} className="text-emerald-400 shrink-0 mt-0.5" />
+                                    <span><b>Cola Rápida (`HTTP 202`):</b> El webhook responde al instante sin bloquear tu hoja de cálculo y despacha los mensajes en orden con hasta 3 reintentos automáticos.</span>
+                                </li>
+                                <li className="flex items-start gap-2">
+                                    <ArrowRight size={16} className="text-emerald-400 shrink-0 mt-0.5" />
+                                    <span><b>Envíos por Lote e Idempotencia:</b> Manda hasta 50 filas en una sola llamada con <code className="text-emerald-400 font-black">messages: [...]</code> y usa <code className="text-emerald-400 font-black">idempotencyKey</code> para evitar duplicados.</span>
+                                </li>
+                                <li className="flex items-start gap-2">
+                                    <ArrowRight size={16} className="text-emerald-400 shrink-0 mt-0.5" />
+                                    <span><b>Monitor en Vivo:</b> En la pestaña <b>Webhooks</b> puedes copiar tu API Key, ver la latencia exacta de cada envío y reintentar cualquier fallo con un clic.</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </section>
+
+                    {/* Google Sheets Reactivo */}
+                    <section className="bg-app-card border border-app-border rounded-3xl p-8 shadow-xl relative overflow-hidden group">
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-teal-500/5 blur-3xl rounded-full -mr-10 -mt-10 transition-all group-hover:bg-teal-500/10"></div>
+                        <div className="flex items-center gap-3 mb-6">
+                            <Database className="text-teal-500" size={24} />
+                            <h2 className="text-xl font-black text-app-text tracking-tight">Google Sheets & Control en Vivo</h2>
+                        </div>
+                        <div className="space-y-4 text-sm text-app-text-muted">
+                            <p>Administra tus catálogos y auto-respuestas directamente desde una hoja de cálculo.</p>
+                            <ul className="space-y-3">
+                                <li className="flex items-start gap-2">
+                                    <ArrowRight size={16} className="text-teal-400 shrink-0 mt-0.5" />
+                                    <span><b>Interruptor `SHEETS ON/OFF`:</b> El botón superior se sincroniza al instante con `/sheets`; al apagarlo, el bot pausa las respuestas importadas de tu hoja sin afectar tus reglas manuales.</span>
+                                </li>
+                                <li className="flex items-start gap-2">
+                                    <ArrowRight size={16} className="text-teal-400 shrink-0 mt-0.5" />
+                                    <span><b>Guardado Automático:</b> Al pegar un nuevo enlace de hoja y presionar <b>Sincronizar Ahora</b> o <b>Cargar Vista Previa</b>, la configuración se guarda automáticamente antes de leer tus filas.</span>
                                 </li>
                             </ul>
                         </div>
